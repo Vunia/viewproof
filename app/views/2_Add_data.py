@@ -1,9 +1,9 @@
 import os, pandas as pd, plotly.graph_objects as go, streamlit as st
-from common.ui import setup, dash_header, kpi_row, section, card, trust_label, style, q, NAVY, BLUE, CORAL, SKY
+from common.ui import setup, step_header, next_step, kpi_row, section, card, trust_label, style, q, NAVY, BLUE, CORAL, SKY
 from common import ingest as I, store, effects
 
 setup()
-dash_header("Add data", "Drop in a messy file. Viewproof cleans it, links it to your data, and adds it only after you approve.")
+step_header(4, "Drop in a messy file. Viewproof cleans it and links it.", "Media plans, ad schedules or customer lists, the way people really write them. Rules only, no guesswork, and nothing is added until you approve.")
 
 HERE = os.path.dirname(__file__)
 SAMPLES = {
@@ -171,9 +171,9 @@ else:
                 st.markdown(f"### ✅ Added: {item['name']}")
                 st.markdown("**What changed:**\n" + "\n".join(f"- {t}" for t in effects.what_changed(item)))
                 l1, l2, l3 = st.columns(3)
-                l1.page_link("views/0_Dashboard.py", label="See it on the Dashboard", icon=":material/space_dashboard:")
+                l1.page_link("views/0_Dashboard.py", label="See it on the overview", icon=":material/home:")
                 if "show" in (item.get("columns") or []):
-                    l2.page_link("views/4_Simulator.py", label="Open the Planner", icon=":material/tune:")
+                    l2.page_link("views/7_Web.py", label="Plan ads with these shows", icon=":material/arrow_forward:")
 
 # ------------------------------------------------------------------ your data
 items = store.list_datasets()
@@ -190,3 +190,5 @@ if items:
             effects.render(it, key=f"ad{i}")
     with st.expander("History: every add and remove"):
         st.dataframe(store.history(), hide_index=True, width="stretch")
+
+next_step(4)

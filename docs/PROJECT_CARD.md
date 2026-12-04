@@ -6,7 +6,7 @@
 ## CV bullets
 - Found that a campaign's easy "the ads made people 4× more likely to watch" was mostly habit: matching homes on viewing habits, with placebo checks, gave an honest **1.7×**.
 - Showed that targeting by **shows watched finds 5× more future fans** than targeting by demographics (held-out test, AUC 0.84 vs 0.59).
-- Built an 8-page analytics app that **cleans messy media plans and customer lists automatically** and links them to viewing data; rebuilt it as a static web demo on synthetic data.
+- Built an analytics app, organised as a four-step story, that **cleans messy media plans and customer lists automatically** and links them to viewing data; rebuilt it as a static web demo on synthetic data.
 
 ## LinkedIn "Projects" section
 **Title:** Viewproof: TV data you can trust

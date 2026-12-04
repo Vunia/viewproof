@@ -121,6 +121,28 @@ section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"][aria-current="
 [data-testid="stFileUploaderDropzone"] {{ background: {Z50}; border: 1px dashed {Z300}; border-radius: var(--r); }}
 [data-baseweb="select"] > div, [data-baseweb="input"] > div {{ border-radius: 8px; border-color: rgba(228,228,231,.9); }}
 [data-testid="stAlert"] {{ border-radius: var(--r); }}
+/* redesign: step header, takeaway titles, visible trust labels, tiles */
+.hd {{ margin-bottom: 8px; }}
+.stepno {{ font-size: 13px; font-weight: 600; color: {ACCENT}; margin-bottom: 4px; }}
+.tb-title {{ font-size: 28px !important; font-weight: 700 !important; }}
+.tb-sub {{ font-size: 15px !important; margin-top: 6px !important; max-width: 760px; }}
+.take {{ font-weight: 600; color: {Z900}; font-size: 16px; letter-spacing: -0.01em; line-height: 1.35; }}
+.trust {{ flex-wrap: wrap; gap: 4px 10px; padding-top: 8px; border-top: 1px solid {Z100}; font-size: 12.5px; }}
+.trust .tl {{ display:inline-flex; align-items:center; gap:6px; font-weight:600; color:{Z900}; }}
+.trust .tl i {{ width:8px; height:8px; border-radius:50%; background: var(--c); }}
+.tiles {{ display:grid; grid-template-columns: repeat(var(--n), 1fr); gap: 16px; }}
+.tile {{ background:white; border: var(--hair); border-radius: var(--r); padding: 18px 20px; }}
+.tile .v {{ font-size: 34px; font-weight: 700; letter-spacing: -0.035em; color: {Z950}; }}
+.tile .l {{ font-size: 14px; color: {Z500}; margin-top: 2px; }}
+.tile.bad .v {{ color: {RED}; }} .tile.good .v {{ color: {ACCENT}; }}
+.trap .tag {{ color: {RED} !important; }} .trap .fix {{ color: {ACCENT} !important; font-weight: 500; margin-top: 8px !important; }}
+.li {{ display:flex; gap:12px; align-items: baseline; padding: 8px 0; border-top: 1px solid {Z100}; font-size: 14px; color: {Z600}; }}
+.li .st {{ font-size: 11.5px; font-weight: 600; width: 64px; flex: none; color: {Z500}; }} .li .st.ok {{ color: {TEAL}; }} .li b {{ color: {Z900}; font-weight: 600; }}
+.rank .row {{ display:grid; grid-template-columns: 140px 1fr 46px; gap: 10px; align-items:center; padding: 7px 0; font-size: 14px; color: {Z900}; }}
+.rank .bar {{ height: 8px; background: {Z100}; border-radius: 4px; overflow: hidden; }} .rank .bar i {{ display:block; height:100%; background: {ACCENT}; }}
+.rank b {{ text-align: right; }}
+.badge {{ font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 99px; background: {Z100}; color: {Z600}; margin-left: 8px; }}
+.todo .n {{ background: #EEF2FF !important; color: {ACCENT} !important; }}
 </style>
 """
 
@@ -145,8 +167,30 @@ def setup(title: str = "", icon: str = ""):
     st.markdown(CSS, unsafe_allow_html=True)
 
 
-def page_header(eyebrow: str, title: str, sub: str = ""):
-    dash_header(title, sub)
+STEPS = [("views/1_Understand.py", "What's wrong with the data"), ("views/3_Discover.py", "The honest answer"),
+         ("views/7_Web.py", "Where the next fans are"), ("views/2_Add_data.py", "Try your own file")]
+
+
+def step_header(step: int, title: str, sub: str = ""):
+    """Step n of 4, the page's takeaway as its title, one line under it. No toolbar, no chips."""
+    eyebrow = f'<div class="stepno">Step {step} of 4</div>' if step else ""
+    st.markdown(f'<div class="hd">{eyebrow}<div class="tb-title">{title}</div>' + (f'<div class="tb-sub">{sub}</div>' if sub else "") + "</div>",
+                unsafe_allow_html=True)
+
+
+def dash_header(title: str, sub: str = "", controls: bool = False):
+    step_header(0, title, sub)
+
+
+page_header = lambda eyebrow, title, sub="": step_header(0, title, sub)
+
+
+def next_step(step: int):
+    if step < len(STEPS):
+        path, label = STEPS[step]
+        st.page_link(path, label=f"Next: {label}", icon=":material/arrow_forward:")
+    else:
+        st.page_link("views/0_Dashboard.py", label="Back to the overview", icon=":material/arrow_back:")
 
 
 def stats(items, accent_first=False):
@@ -167,26 +211,15 @@ def headline(text: str):
     st.markdown(f'<div class="insight">{text}</div>', unsafe_allow_html=True)
 
 
+TRUST_WORDS = {"High": ("Reliable", TEAL), "Medium": ("Rough estimate", AMBER), "Low": ("Misleading", RED)}
+
+
 def trust_label(confidence: str, n_homes: int | None, caveat: str):
-    color = {"High": TEAL, "Medium": AMBER, "Low": RED}[confidence]
-    n = f" · {n_homes:,} homes" if n_homes else ""
-    st.markdown(f'<div class="trust"><span class="pill tip" style="--c:{color}"><span class="dot"></span>{confidence} confidence{n} ⓘ'
-                f'<span class="tiptext"><b>What the data misses</b><br>{caveat}</span></span></div>', unsafe_allow_html=True)
-
-
-def dash_header(title: str, sub: str = "", controls: bool = True):
-    """One toolbar: page title on the left; campaign, period and the viewer rule on the right."""
-    left, right = st.columns([1, 1.15], vertical_alignment="center")
-    left.markdown(f'<div class="tb-title">{title}</div>' + (f'<div class="tb-sub">{sub}</div>' if sub else ""), unsafe_allow_html=True)
-    if controls:
-        with right:
-            c1, c2 = st.columns([1.3, 1], vertical_alignment="center")
-            c1.markdown('<div style="display:flex;gap:8px;justify-content:flex-end">'
-                        '<span class="tb-chip"><b>Campaign</b> Night Harbor · NSTV</span>'
-                        '<span class="tb-chip"><b>Period</b> Apr–Jun 2025</span></div>', unsafe_allow_html=True)
-            st.session_state.setdefault("rule", "5+ minutes")
-            c2.segmented_control("Viewer", ["Any viewing", "5+ minutes"], key="rule", label_visibility="collapsed")
-    st.markdown('<div class="tb-rule"></div>', unsafe_allow_html=True)
+    """Visible, in plain words: Reliable / Rough estimate / Misleading, how many homes, and what the data misses."""
+    word, color = TRUST_WORDS[confidence]
+    n = f"<span>based on {n_homes:,} homes</span>" if n_homes else ""
+    st.markdown(f'<div class="trust"><span class="tl" style="--c:{color}"><i></i>{word}</span>{n}<span class="cav">· {caveat}</span></div>',
+                unsafe_allow_html=True)
 
 
 def kpi_row(items):
@@ -196,10 +229,17 @@ def kpi_row(items):
     st.markdown(f'<div class="kpis" style="--n:{len(items)}">{tiles}</div>', unsafe_allow_html=True)
 
 
-def chart_card(title: str, built, height=320, key=None):
-    fig, msg, (conf, n, cav) = built
+def tiles(items):
+    """Big-number tiles: (value, label, kind) kind in '', 'good' (blue), 'bad' (red)."""
+    st.markdown('<div class="tiles" style="--n:%d">' % len(items) + "".join(
+        f'<div class="tile {k}"><div class="v">{v}</div><div class="l">{l}</div></div>' for v, l, k in items) + "</div>", unsafe_allow_html=True)
+
+
+def chart_card(what: str, built, height=320, key=None):
+    """The chart's takeaway is the title; `what` is one grey line saying what the chart shows."""
+    fig, takeaway, (conf, n, cav) = built
     with st.container(border=True):
-        st.markdown(f'<div class="ctitle">{title}</div><div class="cinsight">{msg}</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="take">{takeaway}</div>' + (f'<div class="cinsight">{what}</div>' if what else ""), unsafe_allow_html=True)
         st.plotly_chart(style(fig, height), width="stretch", config={"displayModeBar": False}, key=key)
         trust_label(conf, n, cav)
 

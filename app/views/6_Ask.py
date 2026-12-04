@@ -4,7 +4,7 @@ from common import charts as C, ai
 
 setup()
 k = kpis()
-dash_header("Ask Viewproof", "Type any question about the campaign, or pick a ready-made one with a chart.")
+dash_header("Ask a question", "Type any question about the campaign, or pick a ready-made one with a chart.")
 
 # ------------------------------------------------------------------ AI question box
 with st.container(border=True):

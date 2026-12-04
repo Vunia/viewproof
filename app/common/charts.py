@@ -1,24 +1,35 @@
-"""Chart builders shared by the dashboard and the detail pages. Each returns (figure, insight sentence, trust tuple)."""
+"""Chart builders shared by the pages. Each returns (figure, takeaway title, trust tuple).
+Colour rule: blue = the answer, grey = context, red = a warning."""
 import numpy as np, plotly.express as px, plotly.graph_objects as go
-from common.ui import q, kpis, NAVY, BLUE, SKY, CORAL, TEAL, AMBER, MUTED, LINE, INK as INK_
+from common.ui import q, kpis, NAVY, BLUE, SKY, CORAL, TEAL, AMBER, MUTED, LINE, RED, INK as INK_
 
 CFG = {"displayModeBar": False}
+
+
+def pct(v):
+    return f"{v:.1f}%" if v < 10 else f"{v:.0f}%"
+
+
+def placebo_range():
+    pl = q("select ratio from placebos where outcome like 'PLACEBO%5+%'").ratio
+    return pl.min(), pl.max()
 
 
 def honest(easy: bool):
     k = kpis()
     if easy:
         a, b, lab = k["raw_real_exposed"], k["raw_real_unexposed"], "Didn't see the ad"
-        msg = f"The easy story: ads made homes {k['raw_ratio_real']:.0f}× more likely to watch. Misleading."
-        trust = ("Low", None, "compares heavy TV watchers with light ones.")
+        msg = f"The easy answer: ads made people {k['raw_ratio_real']:.1f}× more likely to watch"
+        trust = ("Low", None, "compares heavy TV watchers with light ones, so most of the gap is habit, not the ad.")
     else:
-        a, b, lab = k["matched_exposed"], k["matched_control"], "Didn't see it, same habits"
-        msg = f"The honest story: ads helped about {k['matched_ratio_real']:.1f}×, not {k['raw_ratio_real']:.0f}×."
-        pl = q("select ratio from placebos where outcome like 'PLACEBO%5+%'").ratio
-        trust = ("Medium", int(k["matched_n"]), f"placebo shows give {pl.min():.2f}–{pl.max():.2f}×, so part of the effect is still habit.")
-    fig = go.Figure(go.Bar(x=["Saw the ad", lab], y=[a, b], marker_color=[BLUE, "#D4D4D8"], text=[f"{a:.2f}%", f"{b:.2f}%"],
-                           textposition="outside", cliponaxis=False, width=0.5))
-    fig.update_yaxes(title="% really watched (5+ min)", range=[0, 1.25 * max(k["raw_real_exposed"], k["matched_exposed"])])
+        a, b, lab = k["matched_exposed"], k["matched_control"], "Didn't see it, same TV habits"
+        msg = f"The honest answer: ads made people {k['matched_ratio_real']:.1f}× more likely to watch"
+        lo, hi = placebo_range()
+        trust = ("Medium", int(k["matched_n"]), f"shows that were never advertised come out at {lo:.1f}×–{hi:.1f}× with the same test, so a little habit is still in there.")
+    fig = go.Figure(go.Bar(x=["Saw the ad", lab], y=[a, b], marker_color=[BLUE, "#D4D4D8"], text=[pct(a), pct(b)],
+                           textposition="outside", cliponaxis=False, width=0.45))
+    fig.update_yaxes(visible=False, range=[0, 1.25 * max(k["raw_real_exposed"], k["matched_exposed"])])
+    fig.update_xaxes(type="category")
     return fig, msg, trust
 
 
@@ -26,72 +37,63 @@ def funnel(view="Everyone"):
     f = q("select * from funnel order by step"); f = f[f.view == view]
     base = f.iloc[0]
     f = f.iloc[1:] if view == "Everyone" else f
-    fig = go.Figure(go.Funnel(y=f.label, x=f.homes, textinfo="value+percent previous", marker=dict(color=["#E0E7FF", "#A5B4FC", BLUE, "#312E81"][-len(f):]),
-                              connector=dict(fillcolor="#F4F4F5")))
-    tuned, real, back = f.homes.iloc[-3], f.homes.iloc[-2], f.homes.iloc[-1]
-    msg = f"Of {tuned:,} homes that tuned in, only {real:,} stayed 5+ minutes and {back:,} came back for episode 2."
-    return fig, msg, ("High", int(base.homes), "only panel TVs are counted.")
+    fig = go.Figure(go.Funnel(y=["Tuned in", "Stayed 5+ minutes", "Came back for ep 2"][-len(f):] if len(f) <= 3 else f.label, x=f.homes, textinfo="value",
+                              marker=dict(color=["#D4D4D8", BLUE, "#A5B4FC", "#C7D2FE"][:len(f)]), connector=dict(fillcolor="#F4F4F5")))
+    tuned, real = f.homes.iloc[-3], f.homes.iloc[-2]
+    return fig, f"Of {tuned:,} homes that tuned in, only {real:,} stayed 5+ minutes", ("High", int(base.homes), "only TVs in the panel are counted.")
 
 
 def spider(n=9):
-    sp = q("select * from spider order by lift desc").head(n)
-    th = [(t.replace(" (lead-in, ep 1)", "*") if len(t.replace(" (lead-in, ep 1)", "*")) <= 18 else t[:16].rstrip() + "…") for t in sp.title]
-    fig = go.Figure(go.Scatterpolar(r=list(sp.lift) + [sp.lift.iloc[0]], theta=th + [th[0]], fill="toself", fillcolor="rgba(51,85,255,.15)",
-                                    line=dict(color=BLUE, width=2), marker=dict(size=6),
-                                    hovertemplate="%{theta}: %{r:.1f}× more likely<extra></extra>"))
-    fig.update_layout(polar=dict(radialaxis=dict(ticksuffix="×", angle=90, tickfont=dict(size=10)), domain=dict(x=[0.2, 0.8])), showlegend=False)
-    b = sp.iloc[0]
-    name = b.title.replace(" (lead-in, ep 1)", ", the show right before the premiere")
-    msg = f"Fans were {b.lift:.0f}× more likely than average to watch {name}."
-    return fig, msg, ("High", int(kpis()["ep1_real"]), "a link, not a cause. *lead-in episode.")
+    return web("Night Harbor", min(n, 8))
 
 
 def race():
     r = q("select * from race"); s = q("select * from race_scores").set_index("model")
-    fig = px.line(r, x="pct_homes", y="pct_fans", color="model", color_discrete_map={"Shows watched": BLUE, "Demographics": "#A1A1AA"})
+    fig = go.Figure()
+    for m, col, name in [("Shows watched", BLUE, "By shows watched"), ("Demographics", "#A1A1AA", "By demographics")]:
+        d = r[r.model == m]
+        fig.add_scatter(x=d.pct_homes, y=d.pct_fans, mode="lines", name=name, line=dict(color=col, width=3))
     fig.add_scatter(x=[0, 100], y=[0, 100], mode="lines", name="Random", line=dict(color="#D4D4D8", dash="dot"))
     fig.add_vline(x=10, line_dash="dash", line_color="#E4E4E7")
-    fig.update_traces(line_width=3, selector=dict(mode="lines"))
-    fig.update_xaxes(title="% of homes targeted"); fig.update_yaxes(title="% of fans found")
-    msg = f"Targeting by shows finds {s.loc['Shows watched','top10_capture']:.0f}% of fans in the top 10% of homes. Demographics: {s.loc['Demographics','top10_capture']:.0f}%."
-    return fig, msg, ("High", int(kpis()["homes_total"] * 0.3), "tested on homes the model never saw.")
+    fig.update_xaxes(title="% of homes targeted", ticksuffix="%"); fig.update_yaxes(title="% of future fans reached", ticksuffix="%")
+    sh, dm = s.loc["Shows watched", "top10_capture"], s.loc["Demographics", "top10_capture"]
+    return fig, f"Targeting by shows watched finds {sh / dm:.0f}× more fans than demographics", ("High", int(kpis()["homes_total"] * 0.3), "tested on 30% of homes the model never saw.")
 
 
 def placement():
     ac = q("select * from ad_context where \"show\" not like '(unknown%' order by tune5 desc")
-    dm = q("select * from demo_tunein where hh >= 60"); lo, hi = dm.tune5.min(), dm.tune5.max()
-    fig = go.Figure(go.Bar(x=ac.tune5, y=ac.show, orientation="h", marker_color=[BLUE] * 3 + ["#D4D4D8"] * (len(ac) - 4) + [CORAL],
-                           text=[f"{v:.1f}%" for v in ac.tune5], textposition="outside", cliponaxis=False,
-                           customdata=ac.hh, hovertemplate="%{y}: %{x:.1f}% (%{customdata} homes)<extra></extra>"))
-    fig.add_vrect(x0=lo, x1=hi, fillcolor="#A1A1AA", opacity=0.14, line_width=0, layer="below")
-    fig.update_yaxes(autorange="reversed", title=None); fig.update_xaxes(title="% who saw the ad there and really watched")
-    msg = f"Where the ad ran mattered more than who saw it: {ac.tune5.max():.1f}% after {ac.show.iloc[0]}, {ac.tune5.min():.1f}% after {ac.show.iloc[-1]}. Shaded band = every demographic group ({lo:.1f}–{hi:.1f}%)."
-    return fig, msg, ("Medium", int(ac.hh.sum()), f"groups of {ac.hh.min():,}–{ac.hh.max():,} homes per show.")
+    n = len(ac)
+    fig = go.Figure(go.Bar(x=ac.tune5, y=ac.show, orientation="h", marker_color=[BLUE if i < 2 else RED if i == n - 1 else "#D4D4D8" for i in range(n)],
+                           text=[pct(v) for v in ac.tune5], textposition="outside", cliponaxis=False,
+                           customdata=ac.hh, hovertemplate="%{y}: %{x:.0f}% of %{customdata} homes<extra></extra>"))
+    fig.update_yaxes(autorange="reversed", title=None, type="category"); fig.update_xaxes(visible=False)
+    top, low = ac.iloc[0], ac.iloc[-1]
+    return fig, f"Ads in {top['show']} worked {top.tune5 / low.tune5:.0f}× better than in {low['show']}", \
+        ("Medium", int(ac.hh.sum()), f"each show is based on {ac.hh.min():,}–{ac.hh.max():,} homes; part of the gap is who watches each show.")
 
 
 def episodes():
-    e = q("select * from episodes order by ep"); k = kpis()
-    x = [f"Ep {i}" for i in e.ep]
+    e = q("select * from episodes order by ep")
+    x = [f"Episode {i}" for i in e.ep]
     fig = go.Figure()
-    fig.add_bar(x=x, y=e.any_homes, name="Any viewing", marker_color="#E4E4E7")
-    fig.add_bar(x=x, y=e.real_homes, name="Real viewers", marker_color=BLUE, text=e.real_homes, textposition="outside", cliponaxis=False)
-    fig.update_layout(barmode="overlay", bargap=0.45)
+    fig.add_bar(x=x, y=e.any_homes, name="Tuned in", marker_color="#E4E4E7", hovertemplate="%{y:,} tuned in<extra></extra>")
+    fig.add_bar(x=x, y=e.real_homes, name="Real viewers", marker_color=BLUE, text=[f"{v:,}" for v in e.real_homes], textposition="outside", cliponaxis=False,
+                hovertemplate="%{y:,} real viewers<extra></extra>")
+    fig.update_layout(barmode="overlay", bargap=0.45, showlegend=False); fig.update_yaxes(visible=False); fig.update_xaxes(type="category")
     ch = 100 * (e.real_homes.iloc[-1] / e.real_homes.iloc[0] - 1)
-    trend = f"grew {ch:.0f}%" if ch >= 5 else f"fell {-ch:.0f}%" if ch <= -5 else "held steady"
-    msg = (f"Any-viewing fell {100 * (1 - e.any_homes.iloc[-1] / e.any_homes.iloc[0]):.0f}% (the flippers left), but real viewers {trend} by episode 3; "
-           f"{k['returned_pct']:.0f}% of ep 1 viewers came back.")
-    return fig, msg, ("High", int(e.any_homes.sum()), "episodes 2–3 matched by title and date.")
+    trend = f"grew {ch:.0f}%" if ch >= 5 else f"fell {-ch:.0f}%" if ch <= -5 else f"held steady at about {e.real_homes.iloc[0]:,}"
+    return fig, f"Real viewers {trend}; the flippers left", ("High", int(e.any_homes.sum()), "episodes 2–3 had no episode number; matched by title and air date.")
 
 
 def missed():
     m = q("select * from missed")
     fig = go.Figure()
-    fig.add_bar(x=m.band, y=m.saw_ad, name="% of homes that saw an ad", marker_color="#D4D4D8", text=[f"{v:.0f}%" for v in m.saw_ad], textposition="outside", cliponaxis=False)
-    fig.add_bar(x=m.band, y=m.share_of_fans, name="% of all real viewers", marker_color=BLUE, text=[f"{v:.0f}%" for v in m.share_of_fans], textposition="outside", cliponaxis=False)
-    fig.update_layout(barmode="group"); fig.update_yaxes(title=None, showticklabels=False)
-    app_only = m[m.band == "Apps only"].iloc[0]
-    msg = f"App-only homes: only {app_only.saw_ad:.0f}% saw an ad, yet they're {app_only.share_of_fans:.0f}% of real viewers."
-    return fig, msg, ("Medium", int(m.homes.sum()), "app ads may be under-recorded in the panel.")
+    fig.add_bar(x=m.band, y=m.saw_ad, name="% of homes that saw an ad", marker_color="#D4D4D8", text=[pct(v) for v in m.saw_ad], textposition="outside", cliponaxis=False)
+    fig.add_bar(x=m.band, y=m.share_of_fans, name="% of all real viewers", marker_color=BLUE, text=[pct(v) for v in m.share_of_fans], textposition="outside", cliponaxis=False)
+    fig.update_layout(barmode="group", showlegend=False); fig.update_yaxes(visible=False); fig.update_xaxes(type="category")
+    ao = m[m.band == "Apps only"].iloc[0]
+    return fig, f"App-only homes: {pct(ao.saw_ad)} saw an ad, yet they're {pct(ao.share_of_fans)} of real viewers", \
+        ("Medium", int(m.homes.sum()), "ads inside apps may be under-recorded.")
 
 
 def heatmap():
@@ -143,10 +145,7 @@ def patterns():
     return fig, msg, ("High", int(p.homes.sum()), "April viewing only, before any ad aired.")
 
 
-# ---------------------------------------------------------------- audience web (the "spider web")
-NET_COLORS = {"NSTV": BLUE, "MERIDIAN": "#A5B4FC", "ATLAS": "#A1A1AA", "CRESCENT": "#D4D4D8", "SUMMIT": "#C4B5FD"}
-
-
+# ---------------------------------------------------------------- audience web
 def web_options():
     shows = q("select title, network, homes from web_shows order by homes desc")
     return ["Night Harbor"] + list(shows.title)
@@ -156,48 +155,49 @@ def web_data(show):
     if show == "Night Harbor":
         d = q("select title as other, network as other_network, pct_of_fans, pct_of_all, lift from spider")
         d["other"] = d.other.str.replace(" (lead-in, ep 1)", "", regex=False)
-        return d, int(kpis()["ep1_real"]), "real viewers of episode 1 (5+ min), shows they watched before the premiere"
+        return d, int(kpis()["ep1_real"]), "real viewers of episode 1 and what they watched before the premiere"
     d = q(f"select other, other_network, pct_of_fans, pct_of_all, lift, show_homes from web where shw = '{show.replace(chr(39), chr(39) * 2)}'")
-    return d, int(d.show_homes.iloc[0]) if len(d) else 0, "homes that watched it 5+ minutes, and the other shows they watched"
+    return d, int(d.show_homes.iloc[0]) if len(d) else 0, "homes that watched it 5+ minutes and what else they watched"
 
 
-def web(show="Night Harbor", n=10):
-    import math
+def web_top(show, n=6):
     d, base_n, desc = web_data(show)
-    d = d[d.pct_of_fans >= 10].sort_values("lift", ascending=False).head(n).reset_index(drop=True)
+    return d[d.pct_of_fans >= 10].sort_values("lift", ascending=False).head(n).reset_index(drop=True), base_n, desc
+
+
+def web(show="Night Harbor", n=6):
+    """One colour; dot size alone carries the meaning (how much more likely than an average home)."""
+    import math
+    d, base_n, desc = web_top(show, n)
     if d.empty:
-        return go.Figure(), "Not enough data for this show.", ("Low", None, "too few viewers")
+        return go.Figure(), "Not enough viewers for this show", ("Low", None, "too few viewers.")
     lmin, lmax = d.lift.min(), d.lift.max()
-    fmax = d.pct_of_fans.max()
+    st_ = lambda l: 0.5 if lmax == lmin else (l - lmin) / (lmax - lmin)
+    pts = [(math.cos(math.pi / 2 - 2 * math.pi * i / len(d)), math.sin(math.pi / 2 - 2 * math.pi * i / len(d))) for i in range(len(d))]
     fig = go.Figure()
-    pts = []
-    for i, r in d.iterrows():
-        ang = math.pi / 2 - 2 * math.pi * i / len(d)
-        strength = 0 if lmax == lmin else (r.lift - lmin) / (lmax - lmin)
-        rad = 1.0 - 0.45 * strength
-        x, y = rad * math.cos(ang), rad * math.sin(ang)
-        pts.append((x, y))
-        fig.add_trace(go.Scatter(x=[0, x], y=[0, y], mode="lines", hoverinfo="skip", showlegend=False,
-                                 line=dict(color="rgba(79,70,229,%.2f)" % (0.15 + 0.55 * strength), width=1.5 + 9 * r.pct_of_fans / fmax)))
-    for ring in (0.55, 1.0):
-        th = [2 * math.pi * k / 120 for k in range(121)]
-        fig.add_trace(go.Scatter(x=[ring * math.cos(t) for t in th], y=[ring * math.sin(t) for t in th], mode="lines",
-                                 line=dict(color=LINE, width=1, dash="dot"), hoverinfo="skip", showlegend=False))
-    col = [NET_COLORS.get(str(n_).upper(), SKY) for n_ in d.other_network]
-    size = [22 + 26 * (0 if lmax == lmin else (l - lmin) / (lmax - lmin)) for l in d.lift]
-    labels = [f"<b>{(o if len(o) <= 22 else o[:20] + '…')}</b><br>{l:.1f}×" for o, l in zip(d.other, d.lift)]
-    pos = ["top center" if y >= 0 else "bottom center" for _, y in pts]
-    fig.add_trace(go.Scatter(x=[p[0] for p in pts], y=[p[1] for p in pts], mode="markers+text", text=labels, textposition=pos,
-                             textfont=dict(size=11, color=INK_), marker=dict(size=size, color=col, line=dict(color="white", width=2)),
-                             customdata=list(zip(d.other, d.other_network.fillna("?"), d.pct_of_fans, d.pct_of_all, d.lift)),
-                             hovertemplate="<b>%{customdata[0]}</b> (%{customdata[1]})<br>%{customdata[2]:.0f}% of the audience watched it"
-                                           "<br>vs %{customdata[3]:.0f}% of all homes<br><b>%{customdata[4]:.1f}× more likely</b><extra></extra>",
+    for x, y in pts:
+        fig.add_trace(go.Scatter(x=[0, x], y=[0, y], mode="lines", hoverinfo="skip", showlegend=False, line=dict(color="#E4E4E7", width=2)))
+    fig.add_trace(go.Scatter(x=[p[0] for p in pts], y=[p[1] for p in pts], mode="markers+text",
+                             text=[f"<b>{(o if len(o) <= 20 else o[:18] + '…')}</b><br>{l:.1f}×" for o, l in zip(d.other, d.lift)],
+                             textposition=["top center" if y >= -0.1 else "bottom center" for _, y in pts], textfont=dict(size=12, color=INK_),
+                             marker=dict(size=[20 + 30 * st_(l) for l in d.lift], color=BLUE, opacity=0.85, line=dict(color="white", width=2)),
+                             customdata=list(zip(d.other, d.pct_of_fans, d.pct_of_all)),
+                             hovertemplate="<b>%{customdata[0]}</b><br>%{customdata[1]:.0f}% of this audience watched it<br>vs %{customdata[2]:.0f}% of all homes<extra></extra>",
                              showlegend=False))
-    fig.add_trace(go.Scatter(x=[0], y=[0], mode="markers+text", text=[f"<b>{show}</b>"], textposition="middle center",
-                             textfont=dict(color="white", size=12), marker=dict(size=96, color="#18181B", line=dict(color="white", width=4)),
-                             hovertemplate=f"<b>{show}</b><br>{base_n:,} {desc.split(',')[0]}<extra></extra>", showlegend=False))
-    fig.update_xaxes(visible=False, range=[-1.45, 1.45]); fig.update_yaxes(visible=False, range=[-1.3, 1.3], scaleanchor="x")
+    fig.add_trace(go.Scatter(x=[0], y=[0], mode="markers+text", text=[f"<b>{show if len(show) <= 14 else show[:13] + '…'}</b>"], textposition="middle center",
+                             textfont=dict(color="white", size=12), marker=dict(size=92, color="#18181B", line=dict(color="white", width=4)),
+                             hoverinfo="skip", showlegend=False))
+    fig.update_xaxes(visible=False, range=[-1.5, 1.5]); fig.update_yaxes(visible=False, range=[-1.45, 1.55], scaleanchor="x")
     top = d.iloc[0]
-    msg = (f"{show}'s audience is <b>{top.lift:.1f}× more likely</b> than an average home to watch <b>{top.other}</b>. "
-           f"Closer and thicker = stronger link. Size = how much more likely.")
-    return fig, msg, ("High" if base_n >= 500 else "Medium", base_n, desc + ". Shows a link, not a cause.")
+    return fig, f"{show}'s audience is {top.lift:.1f}× more likely than average to watch {top.other}", \
+        ("High" if base_n >= 500 else "Medium", base_n, desc + "; a link, not a cause.")
+
+
+def web_rank_html(show, n=6):
+    """The same links as a ranked list, for people who'd rather read than decode a chart."""
+    d, _, _ = web_top(show, n)
+    if d.empty:
+        return ""
+    lmax = d.lift.max()
+    return '<div class="rank">' + "".join(f'<div class="row"><span>{o}</span><span class="bar"><i style="width:{100 * l / lmax:.0f}%"></i></span><b>{l:.1f}×</b></div>'
+                                          for o, l in zip(d.other, d.lift)) + '<div class="cinsight" style="margin-top:8px">× = how much more likely than an average home</div></div>'

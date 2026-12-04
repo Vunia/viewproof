@@ -1,6 +1,6 @@
 """What an approved upload adds to the analysis: shown on Add data and on the Dashboard."""
 import pandas as pd, plotly.graph_objects as go, streamlit as st
-from common.ui import q, kpi_row, style, BLUE, CORAL
+from common.ui import q, kpi_row, style, BLUE, RED
 from common import store
 
 
@@ -9,14 +9,14 @@ def what_changed(item):
     cols, kind = set(item.get("columns") or []), item["kind"]
     out = [f"Saved as a data source ({item['rows']:,} rows), listed in the sidebar under **Data sources**."]
     if "show" in cols:
-        out.append("The **Planner** now starts with the shows from this file.")
-        out.append("The **Dashboard** shows a new card: your plan vs what really worked.")
+        out.append("**Step 3 (Plan the next ads)** now starts with the shows from this file.")
+        out.append("The **overview** shows a new card: your plan vs what really worked.")
         if "cost" in cols and "impressions" in cols:
             out.append("Cost per real viewer is now calculated for every show in your plan.")
     if "household_id" in cols and kind not in ("Viewing data", "Large table"):
-        out.append("The **Dashboard** shows a new card: how many of your households saw the ad and really watched.")
+        out.append("The **overview** shows a new card: how many of your households saw the ad and really watched.")
     if kind == "Viewing data":
-        out.append("The **Dashboard** shows a health check of your viewing data next to the panel's.")
+        out.append("The **overview** shows a health check of your viewing data next to the panel's.")
     return out
 
 
@@ -36,7 +36,7 @@ def render(item, key, compact=False):
             best, worst = g.iloc[-1], g.iloc[0]
             st.markdown(f"<div class='cinsight'>Your plan vs what worked: <b>{best['show']}</b> turned {best.tune5:.1f}% of ad viewers into real viewers; "
                         f"<b>{worst['show']}</b> only {worst.tune5:.1f}%.</div>", unsafe_allow_html=True)
-            fig = go.Figure(go.Bar(x=g.tune5, y=g["show"], orientation="h", marker_color=[CORAL] + [BLUE] * (len(g) - 1),
+            fig = go.Figure(go.Bar(x=g.tune5, y=g["show"], orientation="h", marker_color=[RED] + ["#D4D4D8"] * (len(g) - 2) + [BLUE] if len(g) > 1 else [BLUE],
                                    text=[f"{v:.1f}%" for v in g.tune5], textposition="outside", cliponaxis=False))
             fig.update_xaxes(title="% of ad viewers who really watched", showgrid=False)
             st.plotly_chart(style(fig, 60 + 34 * len(g)), width="stretch", config={"displayModeBar": False}, key=f"{key}_c")

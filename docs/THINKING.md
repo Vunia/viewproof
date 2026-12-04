@@ -68,12 +68,13 @@ We listed about 30 features, grouped them (data in, understand, analyse, charts)
 
 ## 7. Making it look like a product
 
-Four design rounds, each driven by feedback:
+Five design rounds, each driven by feedback:
 
 1. **First version:** worked, but looked like a 2008 website.
 2. **Dashboard layout:** sidebar, KPI tiles, chart cards. Still too busy.
 3. **Calmer:** fewer cards, the audience web as the centrepiece, a "What to do next" list.
-4. **Polish:** grey and white with one accent colour, thin lines, no shadows, one toolbar per page, even spacing. Data first, decoration last.
+4. **Polish:** grey and white with one accent colour, thin lines, no shadows, even spacing. Data first, decoration last.
+5. **One story, four steps** (after the hackathon): eight pages became *what's wrong with the data → the honest answer → where the next fans are → try your own file*. Chart titles became the takeaways, trust labels became plain words ("Reliable", "Rough estimate"), and the proof moved behind a click. Fewer things on screen, same evidence.
 
 ## 8. Making "Add data" trustworthy
 
