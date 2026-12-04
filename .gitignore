@@ -1,0 +1,9 @@
+# Generated data stays out of git (rebuild any time with: python start.py --rebuild)
+/data/
+/app/data/
+*.parquet
+*.duckdb
+*.duckdb.wal
+__pycache__/
+.venv/
+.DS_Store
