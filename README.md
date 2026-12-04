@@ -7,6 +7,13 @@ Built at the **Samba TV hackathon (December 2026)** and reworked as a public dem
 ### ▶ [Open the live demo](https://vunia.github.io/viewproof/)
 Runs in your browser, nothing to install. Everything in it is **synthetic**: the homes, networks, shows and the "Night Harbor" campaign are invented (see [Data and privacy](#data-and-privacy)).
 
+**Two versions are kept:**
+
+| Version | What it is | Web demo | Code |
+|---|---|---|---|
+| **v2 (current)** | The redesign: one story in four steps, takeaway chart titles, plain-word trust labels | [Open v2](https://vunia.github.io/viewproof/) | [`v2.0`](https://github.com/Vunia/viewproof/tree/v2.0) |
+| **v1** | The first public version, with the hackathon app's original layout: 8 pages (Dashboard, Insights, Explore, Planner, Ask…) | [Open v1](https://vunia.github.io/viewproof/v1/) | [`v1.0`](https://github.com/Vunia/viewproof/tree/v1.0) |
+
 ![Viewproof dashboard](docs/images/dashboard.png)
 
 ---
